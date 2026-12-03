@@ -17,14 +17,17 @@ service cloud.firestore {
         allow read: if true;
         allow create: if request.auth != null
           && request.resource.data.uid == request.auth.uid
-          && request.resource.data.keys().hasOnly(['uid', 'at']);
+          && request.resource.data.keys().hasOnly(['uid', 'at'])
+          && request.resource.data.at == request.time;
         allow delete: if isHost();
       }
 
-      // You can only read a target if your device holds that name
+      // A target can only be read by the device that opened that name,
+      // and only within 3 minutes of opening it: one look per unlock
       match /targets/{who} {
         allow read: if request.auth != null
-          && get(/databases/$(database)/documents/games/$(game)/claims/$(who)).data.uid == request.auth.uid;
+          && get(/databases/$(database)/documents/games/$(game)/claims/$(who)).data.uid == request.auth.uid
+          && request.time < get(/databases/$(database)/documents/games/$(game)/claims/$(who)).data.at + duration.value(3, 'm');
         allow write: if isHost();
       }
     }

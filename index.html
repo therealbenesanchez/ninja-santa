@@ -66,6 +66,7 @@ label{display:grid;gap:4px;color:var(--mut);margin:4px 0 18px}
 .agent-title{font:clamp(18px,5vw,26px)/1.4 "Press Start 2P",monospace;color:var(--ink);text-align:center;margin:0 0 8px}
 .gate{margin:6px 0 4px}.gate input{text-align:center;font-size:28px}
 .ok-t{color:#7de07d}
+.shot{margin:14px 0 0;padding:10px;background:#ffd76a;border:3px solid #000;font-size:22px}
 .mission span{flex:none}
 </style>
 </head>
@@ -80,7 +81,7 @@ label{display:grid;gap:4px;color:var(--mut);margin:4px 0 18px}
     <div class="solo">
       <p class="kicker" style="text-align:center">TOP SECRET · EYES ONLY</p>
       <h2 class="agent-title" id="agentTitle">Agent ???</h2>
-      <p class="mut" id="hint" style="text-align:center">Stop screen-sharing first. Then type your name to start your climb.</p>
+      <p class="mut" id="hint" style="text-align:center">Stop screen-sharing first. You can only open your mission once, so get ready to screenshot it.</p>
       <form class="gate" id="gate">
         <div class="row" style="justify-content:center"><input id="gateIn" placeholder="Type your name" autocomplete="off" aria-label="Your name"><button type="submit" id="gateBtn">Start climb</button></div>
         <p class="err" id="gateErr" role="alert" style="text-align:center"></p>
@@ -92,9 +93,10 @@ label{display:grid;gap:4px;color:var(--mut);margin:4px 0 18px}
         <div class="target" id="target"></div>
         <p>Make them something with your own hands. Draw it, write it, build it, cook it, record it.</p>
         <p id="due" style="margin:0"></p>
+        <p class="shot">📸 Screenshot this now! Once you leave, you can't open it again.</p>
       </div>
       <div class="row hidden" id="postBtns" style="justify-content:center;margin-top:22px">
-        <button type="button" id="burnBtn">Burn this message</button>
+        <button type="button" id="burnBtn">Saved it! Burn this message</button>
       </div>
     </div>
   </section>
@@ -130,7 +132,7 @@ label{display:grid;gap:4px;color:var(--mut);margin:4px 0 18px}
 
       <div class="panel hidden" id="livePanel">
         <h2>2. Post the mission link</h2>
-        <p class="mut">One link for the whole group chat. Each agent types their name, and that name gets locked to their device.</p>
+        <p class="mut">One link for the whole group chat. Each agent types their name and sees their target once, so remind them to screenshot it.</p>
         <div class="mission"><code id="studentLink" style="flex:1 1 100%;white-space:normal;word-break:break-all"></code></div>
         <div class="row" style="margin-top:14px"><button type="button" id="copyMsgBtn">Copy group chat message</button></div>
         <p class="mut" id="copyMsg" role="status" style="margin:12px 0 0"></p>
@@ -140,7 +142,7 @@ label{display:grid;gap:4px;color:var(--mut);margin:4px 0 18px}
         <h2>3. Who's opened their mission</h2>
         <p class="mut" id="boardCount"></p>
         <div id="board"></div>
-        <p class="mut" style="margin:14px 0 0">Unlock a name if an agent switched devices or someone else claimed it. Their target stays the same.</p>
+        <p class="mut" style="margin:14px 0 0">Each mission can be opened once. Unlock a name if an agent lost their screenshot or someone else opened it: they get one more look at the same target.</p>
       </div>
 
       <div class="panel" id="outPanel">
@@ -227,7 +229,7 @@ async function firebaseBackend(cfg){
     async claim(k){
       const r=F.doc(g,'claims',k),me=auth.currentUser.uid,s=await F.getDoc(r);
       if(s.exists())return s.data().uid===me?'mine':'taken';
-      try{await F.setDoc(r,{uid:me,at:Date.now()});return 'ok'}
+      try{await F.setDoc(r,{uid:me,at:F.serverTimestamp()});return 'ok'}
       catch(e){const t=await F.getDoc(r);return t.exists()&&t.data().uid===me?'mine':'taken'}
     },
     async target(k){const s=await F.getDoc(F.doc(g,'targets',k));return s.exists()?s.data().target:null},
@@ -250,7 +252,7 @@ function demoBackend(){
     watchClaims:cb=>{const f=()=>cb(load().claims);subs.push(f);f()},
     getGame:async()=>load().game,
     async claim(k){const d=load();if(d.claims[k])return d.claims[k].uid===uid?'mine':'taken';d.claims[k]={uid,at:Date.now()};store(d);return 'ok'},
-    async target(k){const d=load();return d.claims[k]&&d.claims[k].uid===uid?(d.targets[k]||null):null},
+    async target(k){const d=load(),c=d.claims[k];if(!c||c.uid!==uid||Date.now()-c.at>3*60*1000)throw{code:'permission-denied'};return d.targets[k]||null},
     async assign(names,when,pairs){const d={game:{names,when,round:Date.now()},claims:{},targets:{}};names.forEach((n,i)=>d.targets[norm(n)]=names[pairs[i]]);store(d)},
     async unlock(k){const d=load();delete d.claims[k];store(d)},
   };
@@ -333,14 +335,16 @@ $('gate').addEventListener('submit',async e=>{
   try{
     if(!BE.demo&&!BE.user())throw BE.authErr()||{code:'not-signed-in'};
     const g=GAMEDATA||await withTimeout(BE.getGame());
-    if(!g||!g.names){err.textContent="Missions aren't ready yet. Wait for Sir Bene's signal.";return}
+    if(!g||!g.names){err.textContent="Missions aren't ready yet. Wait for Bene's signal.";return}
     const i=matchName($('gateIn').value,g.names);
-    if(i<0){err.textContent='Agent not found. Type your name the way Sir Bene has it.';return}
+    if(i<0){err.textContent='Agent not found. Type your name the way Bene has it.';return}
     const name=g.names[i],k=norm(name);
     const r=await withTimeout(BE.claim(k));
-    if(r==='taken'){err.textContent=`${name} was already opened on another device. If that wasn't you, tell Sir Bene.`;return}
-    const t=await withTimeout(BE.target(k));
-    if(!t){err.textContent="Your mission isn't ready. Ask Sir Bene.";return}
+    if(r==='taken'){err.textContent=`${name}'s mission was already opened. It can only be seen once. If that wasn't you, tell Bene.`;return}
+    let t;
+    try{t=await withTimeout(BE.target(k))}
+    catch(x){if(x&&x.code==='permission-denied'){err.textContent=`${name}'s mission was already opened, and it can only be seen once. Lost your screenshot? Ask Bene to unlock your name.`;return}throw x}
+    if(!t){err.textContent="Your mission isn't ready. Ask Bene.";return}
     err.textContent='';ls.set('ninja-santa-me',name);
     cur={g:name,r:t,w:g.when,c:COLORS[i%COLORS.length]};
     $('agentTitle').textContent=`Agent ${name}`;$('gate').classList.add('hidden');$('hint').classList.add('hidden');
@@ -356,8 +360,8 @@ function reveal(){
 $('burnBtn').addEventListener('click',()=>{
   $('dossier').classList.add('burn');$('postBtns').classList.add('hidden');
   setTimeout(()=>{$('dossier').classList.add('hidden');$('dossier').classList.remove('burn');$('target').textContent='';
-    cur=null;resetClimb();$('agentTitle').textContent='Agent ???';$('gate').classList.remove('hidden');$('hint').classList.remove('hidden');
-    $('hint').textContent='Message destroyed. Type your name again if you forget your target.'},still?0:1300);
+    cur=null;resetClimb();$('agentTitle').textContent='Mission complete';$('hint').classList.remove('hidden');
+    $('hint').textContent='Message destroyed. Check your screenshot for your target, and keep it secret!'},still?0:1300);
 });
 
 /* ---------- host ---------- */
@@ -410,7 +414,7 @@ $('drawBtn').addEventListener('click',async()=>{
   finally{b.disabled=false;renderHost()}
 });
 $('copyMsgBtn').addEventListener('click',async e=>{
-  const msg=`🥷 BENE BUNCH SECRET SANTA NINJA OPERATION\nAgents, your missions are ready. Open this on your own device, type your name, and climb to your target. Your name locks to your device, so no peeking! Make your gift by hand${H.when?' and bring it on '+H.when:''}.\n${studentURL()}`;
+  const msg=`🥷 BENE BUNCH SECRET SANTA NINJA OPERATION\nAgents, your missions are ready. Open this on your own device, type your name, and climb to your target. You can only open it ONCE, so screenshot your target! Make your gift by hand${H.when?' and bring it on '+H.when:''}.\n${studentURL()}`;
   try{await navigator.clipboard.writeText(msg);$('copyMsg').textContent='Copied. Paste it into the group chat.'}catch(x){$('copyMsg').textContent='Copying is blocked. Copy the link above by hand.'}
 });
 
