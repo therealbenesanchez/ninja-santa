@@ -200,7 +200,9 @@ const FIREBASE_CONFIG = {
 };
 /* ===================================================================== */
 const GAME='main';
-const DEFAULT_NAMES=['Jadon','Xy','Franco','Philippe R','Kezzia','JM','Yssa','Maxie'];
+const DEFAULT_NAMES=['Bella','Jadon','Maxie','Franco','Matt','Kezzia','JM'];
+// Other names students might type for themselves
+const ALIASES={yssa:'bella',ysabella:'bella',philippe:'matt',philipper:'matt'};
 const COLORS=["#e8b64c","#e05a5a","#5ad0e0","#7de07d","#c98ae8","#f0925a","#7d94f5","#f2d0e0","#a0e8c8","#e8e05a","#e88ab0","#8ae8e0"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -320,7 +322,7 @@ function startStudent(){
   BE.watchGame(g=>{GAMEDATA=g},()=>{});
 }
 function matchName(q,names){
-  q=norm(q);if(!q)return -1;let i=names.findIndex(n=>norm(n)===q);
+  q=norm(q);if(!q)return -1;if(ALIASES[q])q=ALIASES[q];let i=names.findIndex(n=>norm(n)===q);
   if(i<0){const h=names.map((n,j)=>norm(n).startsWith(q)||norm(n.split(' ')[0])===q?j:-1).filter(j=>j>=0);if(h.length===1)i=h[0]}
   return i;
 }
