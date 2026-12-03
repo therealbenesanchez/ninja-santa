@@ -66,14 +66,18 @@ label{display:grid;gap:4px;color:var(--mut);margin:4px 0 18px}
 .agent-title{font:clamp(18px,5vw,26px)/1.4 "Press Start 2P",monospace;color:var(--ink);text-align:center;margin:0 0 8px}
 .gate{margin:6px 0 4px}.gate input{text-align:center;font-size:28px}
 .ok-t{color:#7de07d}
+.mast{text-align:center}.mast h1{margin-inline:auto}
+.demo{text-align:center}
 .shot{margin:14px 0 0;padding:10px;background:#ffd76a;border:3px solid #000;font-size:22px}
 .mission span{flex:none}
 </style>
 </head>
 <body>
 <main>
-  <p class="kicker">BENE BUNCH presents</p>
-  <h1>Secret Santa Ninja Operation</h1>
+  <header class="mast">
+    <p class="kicker">BENE BUNCH presents</p>
+    <h1>Secret Santa Ninja Operation</h1>
+  </header>
   <p class="demo hidden" id="demoBar">DEMO MODE: not connected to Firebase yet, so nothing is shared between devices.</p>
 
   <!-- STUDENT -->
@@ -83,7 +87,7 @@ label{display:grid;gap:4px;color:var(--mut);margin:4px 0 18px}
       <h2 class="agent-title" id="agentTitle">Agent ???</h2>
       <p class="mut" id="hint" style="text-align:center">You can only open your mission once, so get ready to screenshot it.</p>
       <form class="gate" id="gate">
-        <div class="row" style="justify-content:center"><input id="gateIn" placeholder="Type your name" autocomplete="off" aria-label="Your name"><button type="submit" id="gateBtn">Start climb</button></div>
+        <div class="row" style="justify-content:center"><input id="gateIn" placeholder="Your name" autocomplete="off" aria-label="Your name"><button type="submit" id="gateBtn">Start climb</button></div>
         <p class="err" id="gateErr" role="alert" style="text-align:center"></p>
       </form>
       <div class="stage"><canvas id="climb" class="px" width="160" height="180"></canvas><div class="alert" id="alert"></div></div>
