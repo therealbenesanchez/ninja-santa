@@ -213,8 +213,8 @@ async function firebaseBackend(cfg){
   const B='https://www.gstatic.com/firebasejs/10.14.1/';
   const [{initializeApp},A,F]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
   const app=initializeApp(cfg),auth=A.getAuth(app),db=F.getFirestore(app),g=F.doc(db,'games',GAME);
-  let first=true;const ready=new Promise(res=>A.onAuthStateChanged(auth,u=>{if(u){res(u)}else if(first){first=false;A.signInAnonymously(auth).catch(()=>res(null))}}));
-  return{demo:false,ready,
+  let first=true,authErr=null;const ready=new Promise(res=>A.onAuthStateChanged(auth,u=>{if(u){res(u)}else if(first){first=false;A.signInAnonymously(auth).catch(e=>{authErr=e;res(null)})}}));
+  return{demo:false,ready,authErr:()=>authErr,
     user:()=>auth.currentUser,
     isGoogle:()=>!!auth.currentUser&&!auth.currentUser.isAnonymous,
     signIn:(e,pw)=>A.signInWithEmailAndPassword(auth,e,pw),
@@ -300,10 +300,22 @@ let BE;
   isHost?startHost():startStudent();
 })();
 
+/* ---------- errors ---------- */
+const withTimeout=(p,ms=12000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),ms))]);
+function explain(e){
+  const c=(e&&e.code)||'unknown';
+  const m={'timeout':"Can't reach HQ. The Firestore database may not be set up yet.",'unavailable':"Can't reach HQ. Check your internet, or the Firestore database may not be set up yet.",
+    'permission-denied':'HQ refused access. The Firestore rules may not be published yet.','failed-precondition':'The Firestore database is not set up yet.',
+    'auth/operation-not-allowed':'Anonymous sign-in is not turned on in Firebase.','auth/unauthorized-domain':'This website is not in Firebase Authorized domains.',
+    'auth/admin-restricted-operation':'Anonymous sign-in is not turned on in Firebase.','not-signed-in':'Could not sign in to HQ.'};
+  return (m[c]||'Something went wrong.')+` (code: ${c})`;
+}
+
 /* ---------- student ---------- */
 let GAMEDATA=null;
 function startStudent(){
   $('student').classList.remove('hidden');
+  if(!BE.demo&&!BE.user()){$('gateErr').textContent=explain(BE.authErr()||{code:'not-signed-in'})}
   const saved=ls.get('ninja-santa-me');if(saved)$('gateIn').value=saved;
   BE.watchGame(g=>{GAMEDATA=g},()=>{});
 }
@@ -313,23 +325,26 @@ function matchName(q,names){
   return i;
 }
 $('gate').addEventListener('submit',async e=>{
-  e.preventDefault();const err=$('gateErr');err.textContent='';
-  const g=GAMEDATA||await BE.getGame().catch(()=>null);
-  if(!g||!g.names){err.textContent="Missions aren't ready yet. Wait for Sir Bene's signal.";return}
-  const i=matchName($('gateIn').value,g.names);
-  if(i<0){err.textContent='Agent not found. Type your name the way Sir Bene has it.';return}
-  const name=g.names[i],k=norm(name);$('gateBtn').disabled=true;
+  e.preventDefault();const err=$('gateErr'),btn=$('gateBtn');
+  if(!BE){err.textContent='Still connecting to HQ. Try again in a few seconds.';return}
+  err.textContent='Contacting HQ...';btn.disabled=true;
   try{
-    const r=await BE.claim(k);
+    if(!BE.demo&&!BE.user())throw BE.authErr()||{code:'not-signed-in'};
+    const g=GAMEDATA||await withTimeout(BE.getGame());
+    if(!g||!g.names){err.textContent="Missions aren't ready yet. Wait for Sir Bene's signal.";return}
+    const i=matchName($('gateIn').value,g.names);
+    if(i<0){err.textContent='Agent not found. Type your name the way Sir Bene has it.';return}
+    const name=g.names[i],k=norm(name);
+    const r=await withTimeout(BE.claim(k));
     if(r==='taken'){err.textContent=`${name} was already opened on another device. If that wasn't you, tell Sir Bene.`;return}
-    const t=await BE.target(k);
+    const t=await withTimeout(BE.target(k));
     if(!t){err.textContent="Your mission isn't ready. Ask Sir Bene.";return}
-    ls.set('ninja-santa-me',name);
+    err.textContent='';ls.set('ninja-santa-me',name);
     cur={g:name,r:t,w:g.when,c:COLORS[i%COLORS.length]};
     $('agentTitle').textContent=`Agent ${name}`;$('gate').classList.add('hidden');$('hint').classList.add('hidden');
     resetClimb();if(still){M.state='got';M.y=12;reveal()}else M.state='climb';
-  }catch(x){err.textContent='Connection hiccup. Try again.'}
-  finally{$('gateBtn').disabled=false}
+  }catch(x){err.textContent=explain(x);console.error(x)}
+  finally{btn.disabled=false}
 });
 function reveal(){
   $('target').textContent=cur.r;$('due').textContent=cur.w?`Deliver on: ${cur.w}`:'';
@@ -359,7 +374,7 @@ function refreshAuth(){
   }
   renderHost();
 }
-$('signForm').addEventListener('submit',async ev=>{ev.preventDefault();$('signErr').textContent='';$('signIn').disabled=true;try{await BE.signIn($('hostEmail').value.trim(),$('hostPw').value);$('hostPw').value='';refreshAuth()}catch(e){$('signErr').textContent='Wrong email or password, or Email/Password sign-in is not turned on in Firebase.'}finally{$('signIn').disabled=false}});
+$('signForm').addEventListener('submit',async ev=>{ev.preventDefault();$('signErr').textContent='';$('signIn').disabled=true;try{await BE.signIn($('hostEmail').value.trim(),$('hostPw').value);$('hostPw').value='';refreshAuth()}catch(e){$('signErr').textContent=(e&&/wrong-password|invalid-credential|user-not-found|invalid-email/.test(e.code)?'Wrong email or password.':'Sign-in failed.')+` (code: ${e&&e.code})`}finally{$('signIn').disabled=false}});
 $('signOut').addEventListener('click',async()=>{await BE.signOut();location.reload()});
 function renderHost(){
   $('squad').innerHTML=H.names.map((n,i)=>`<div class="agent"><img class="px" alt="" src="${spriteURL(COLORS[i%COLORS.length])}"><span>${esc(n)}</span><button type="button" data-i="${i}" aria-label="Remove ${esc(n)}">X</button></div>`).join('');
@@ -388,8 +403,8 @@ $('drawBtn').addEventListener('click',async()=>{
   if(H.names.length<3){$('err').textContent='You need at least 3 agents.';return}
   if(H.game&&!armed){armed=true;b.textContent='Tap again to re-assign';setTimeout(()=>{armed=false;renderHost()},3000);return}
   armed=false;b.disabled=true;b.textContent='Assigning...';
-  try{await BE.assign([...H.names],H.when,derange(H.names.length),H.game?H.game.names:[]);H.edited=false;$('copyMsg').textContent='Targets assigned. Post the link!'}
-  catch(e){$('err').textContent='Could not save. Make sure you are signed in with the host account.'}
+  try{await withTimeout(BE.assign([...H.names],H.when,derange(H.names.length),H.game?H.game.names:[]),20000);H.edited=false;$('copyMsg').textContent='Targets assigned. Post the link!'}
+  catch(e){$('err').textContent=e&&e.code==='permission-denied'?'Could not save: this account is not the host in the Firestore rules (code: permission-denied)':explain(e);console.error(e)}
   finally{b.disabled=false;renderHost()}
 });
 $('copyMsgBtn').addEventListener('click',async e=>{
