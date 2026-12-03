@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Replace with your host account's User UID (Authentication > Users)
+    function isHost() {
+      return request.auth != null && request.auth.uid == "UmSpyHKLvjWTBcKDOEEWVHjxVCS2";
+    }
+
+    match /games/{game} {
+      // Everyone can see the squad list and delivery day
+      allow read: if true;
+      allow write: if isHost();
+
+      // A name gets locked to the first device that opens it
+      match /claims/{who} {
+        allow read: if true;
+        allow create: if request.auth != null
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'at']);
+        allow delete: if isHost();
+      }
+
+      // You can only read a target if your device holds that name
+      match /targets/{who} {
+        allow read: if request.auth != null
+          && get(/databases/$(database)/documents/games/$(game)/claims/$(who)).data.uid == request.auth.uid;
+        allow write: if isHost();
+      }
+    }
+  }
+}

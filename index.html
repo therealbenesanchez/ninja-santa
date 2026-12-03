@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Secret Santa Ninja Operation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: covert-ops arcade, played by student artists
+   IDEA: a mission dossier from Share Ninja's Frost Peak wall
+   PICTURE: pixel frost wall with the squad climbing; your ninja climbs to the gift
+   COLOUR+TYPE: Frost Peak night blues, ice-white ledges, gold accent; Press Start 2P + VT323
+   LAYOUT: title, wall scene, dossier panels in one column */
+:root{color-scheme:dark;--sky:#101b30;--sky2:#1a2a47;--wall:#5b7ba6;--ice:#e8f2ff;--gold:#ffd76a;--red:#e05a5a;--ink:#eef0fa;--mut:#9aa0c3;--panel:#16213b;--edge:#3a4a70}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:22px/1.25 VT323,ui-monospace,monospace;overflow-x:clip}
+main{max-width:860px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 60px}
+.px{image-rendering:pixelated;image-rendering:crisp-edges}
+.kicker{font:12px/1.4 "Press Start 2P",monospace;color:var(--gold);margin:0 0 10px}
+h1{font:clamp(18px,4.4vw,32px)/1.35 "Press Start 2P",monospace;margin:0 0 18px;text-wrap:balance;text-shadow:3px 3px 0 #000}
+h2{font:14px/1.5 "Press Start 2P",monospace;margin:0 0 14px;color:var(--gold)}
+.stage{position:relative;border:4px solid var(--ice);box-shadow:6px 6px 0 #000;background:#000;margin-bottom:22px}
+.stage canvas{display:block;width:100%;height:auto}
+.panel{background:var(--panel);border:4px solid var(--edge);box-shadow:6px 6px 0 #000;padding:clamp(16px,3vw,24px);margin-bottom:22px}
+p{margin:0 0 12px}
+.mut{color:var(--mut)}
+button{font:12px/1.4 "Press Start 2P",monospace;cursor:pointer;min-height:48px;padding:12px 16px;border:0;color:#101322;background:var(--gold);box-shadow:inset -4px -4px 0 #c99a2e,4px 4px 0 #000}
+button:active{transform:translate(4px,4px);box-shadow:inset -4px -4px 0 #c99a2e}
+button.alt{background:var(--ice);box-shadow:inset -4px -4px 0 #a9bcd6,4px 4px 0 #000}
+button.dark{background:#2a3658;color:var(--ink);box-shadow:inset -4px -4px 0 #1a2340,4px 4px 0 #000}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+input{font:22px VT323,monospace;min-height:48px;padding:6px 12px;border:4px solid var(--edge);background:#0b1224;color:var(--ink);flex:1 1 180px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.squad{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:16px 0}
+.agent{display:flex;align-items:center;gap:8px;background:#0b1224;border:3px solid var(--edge);padding:6px 4px 6px 8px}
+.agent img{width:36px;height:36px;flex:none}
+.agent span{flex:1;overflow-wrap:anywhere}
+.agent button{min-height:36px;width:36px;padding:0;font-size:10px;background:transparent;color:var(--mut);box-shadow:none}
+.agent button:hover{color:var(--red)}
+label{display:grid;gap:4px;color:var(--mut);margin:4px 0 18px}
+.err{color:#ff9a9a;min-height:1.3em;margin:10px 0 0}
+.mission{display:flex;align-items:center;gap:12px;background:#0b1224;border:3px solid var(--edge);padding:8px 8px 8px 10px;margin-top:10px;flex-wrap:wrap}
+.mission img{width:40px;height:40px;flex:none}
+.mission b{font-weight:400;font-size:26px;flex:1 1 90px}
+.mission code{flex:1 1 160px;font:16px VT323,monospace;color:var(--mut);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mission button.ok{background:#7de07d;box-shadow:inset -4px -4px 0 #4f9f4f,4px 4px 0 #000}
+.hidden{display:none!important}
+/* student overlay */
+.ov{position:fixed;inset:0;z-index:5;background:var(--sky);overflow:auto;display:none}
+.ov.on{display:block}
+.ov .in{max-width:560px;margin:0 auto;padding:20px 16px 40px;text-align:center}
+.ov .stage{margin:14px 0 18px}
+.alert{position:absolute;left:50%;top:14%;transform:translateX(-50%);font:12px/1.4 "Press Start 2P",monospace;background:#000;color:var(--red);padding:8px 10px;border:3px solid var(--red);white-space:nowrap;display:none}
+.alert.on{display:block;animation:blink .25s steps(2) 3}
+@keyframes blink{50%{opacity:0}}
+.dossier{background:var(--ice);color:#101322;border:4px solid #000;box-shadow:6px 6px 0 #000;padding:20px;text-align:center;position:relative}
+.dossier .stamp{font:10px "Press Start 2P",monospace;color:var(--red);border:3px solid var(--red);display:inline-block;padding:6px 8px;transform:rotate(-4deg);margin-bottom:12px}
+.target{font:clamp(22px,7vw,40px)/1.3 "Press Start 2P",monospace;margin:8px 0 14px;overflow-wrap:anywhere}
+.dossier p{font-size:22px}
+.burn{animation:burn 1.2s steps(8) forwards}
+@keyframes burn{0%{clip-path:inset(0 0 0 0);filter:none}40%{filter:sepia(1) saturate(4) hue-rotate(-20deg)}100%{clip-path:inset(100% 0 0 0);filter:sepia(1) saturate(6) hue-rotate(-30deg)}}
+@media (prefers-reduced-motion:reduce){.alert.on,.burn{animation:none}}
+.demo{background:var(--red);color:#fff;padding:8px 12px;border:3px solid #000;margin:0 0 18px;font-size:20px}
+.solo{max-width:460px;margin:0 auto}
+.agent-title{font:clamp(18px,5vw,26px)/1.4 "Press Start 2P",monospace;color:var(--ink);text-align:center;margin:0 0 8px}
+.gate{margin:6px 0 4px}.gate input{text-align:center;font-size:28px}
+.ok-t{color:#7de07d}
+.mission span{flex:none}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">BENE BUNCH presents</p>
+  <h1>Secret Santa Ninja Operation</h1>
+  <p class="demo hidden" id="demoBar">DEMO MODE: not connected to Firebase yet, so nothing is shared between devices.</p>
+
+  <!-- STUDENT -->
+  <section id="student" class="hidden">
+    <div class="solo">
+      <p class="kicker" style="text-align:center">TOP SECRET · EYES ONLY</p>
+      <h2 class="agent-title" id="agentTitle">Agent ???</h2>
+      <p class="mut" id="hint" style="text-align:center">Stop screen-sharing first. Then type your name to start your climb.</p>
+      <form class="gate" id="gate">
+        <div class="row" style="justify-content:center"><input id="gateIn" placeholder="Type your name" autocomplete="off" aria-label="Your name"><button type="submit" id="gateBtn">Start climb</button></div>
+        <p class="err" id="gateErr" role="alert" style="text-align:center"></p>
+      </form>
+      <div class="stage"><canvas id="climb" class="px" width="160" height="180"></canvas><div class="alert" id="alert"></div></div>
+      <div class="dossier hidden" id="dossier">
+        <div class="stamp">CLASSIFIED</div>
+        <p style="margin:0">Your Secret Santa target is</p>
+        <div class="target" id="target"></div>
+        <p>Make them something with your own hands. Draw it, write it, build it, cook it, record it.</p>
+        <p id="due" style="margin:0"></p>
+      </div>
+      <div class="row hidden" id="postBtns" style="justify-content:center;margin-top:22px">
+        <button type="button" id="burnBtn">Burn this message</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOST -->
+  <section id="host" class="hidden">
+    <div class="stage"><canvas id="hero" class="px" width="240" height="120" aria-label="Pixel ninjas climbing a frosty wall"></canvas></div>
+
+    <div class="panel" id="signPanel">
+      <h2>Mission control login</h2>
+      <p class="mut">Only the host account can assign targets.</p>
+      <form id="signForm" style="display:grid;gap:12px;max-width:420px">
+        <input id="hostEmail" type="email" placeholder="Host email" autocomplete="username" aria-label="Host email">
+        <input id="hostPw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password">
+        <button type="submit" id="signIn">Sign in</button>
+      </form>
+      <p class="err" id="signErr" role="alert"></p>
+    </div>
+
+    <div id="hostUI" class="hidden">
+      <div class="panel">
+        <h2>1. Assemble the squad</h2>
+        <form class="row" id="addForm">
+          <input id="nameIn" placeholder="Add an agent" autocomplete="off" aria-label="Student name">
+          <button type="submit" class="alt">Add</button>
+        </form>
+        <div class="squad" id="squad"></div>
+        <label>Delivery day<input id="when" placeholder="e.g. Dec 11 Christmas party"></label>
+        <button type="button" id="drawBtn">Assign targets</button>
+        <p class="err" id="err" role="alert"></p>
+        <p class="mut" id="drawNote" style="margin:12px 0 0">Assigning draws everyone's target in secret. No agent gets themselves, and you won't see the pairings.</p>
+      </div>
+
+      <div class="panel hidden" id="livePanel">
+        <h2>2. Post the mission link</h2>
+        <p class="mut">One link for the whole group chat. Each agent types their name, and that name gets locked to their device.</p>
+        <div class="mission"><code id="studentLink" style="flex:1 1 100%;white-space:normal;word-break:break-all"></code></div>
+        <div class="row" style="margin-top:14px"><button type="button" id="copyMsgBtn">Copy group chat message</button></div>
+        <p class="mut" id="copyMsg" role="status" style="margin:12px 0 0"></p>
+      </div>
+
+      <div class="panel hidden" id="boardPanel">
+        <h2>3. Who's opened their mission</h2>
+        <p class="mut" id="boardCount"></p>
+        <div id="board"></div>
+        <p class="mut" style="margin:14px 0 0">Unlock a name if an agent switched devices or someone else claimed it. Their target stays the same.</p>
+      </div>
+
+      <div class="panel" id="outPanel">
+        <button type="button" class="dark" id="signOut">Sign out</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+/* ---------- pixel sprites ---------- */
+const NINJA=["...KKKKKK...","..KKKKKKKK..","..HHHHHHHHHH","..KWWKKWWK.H","..KKKKKKKK..","...KKKKKK...","..KKKKKKKK..",".KKKKKKKKKK.",".K.KKKKKK.K.","...KKKKKK...","...KK..KK...","..KKK..KKK.."];
+const CLIMB=[".K........K.",".K.KKKKKK.K.","..KKKKKKKK..","..HHHHHHHHHH","..KWWKKWWK.H","..KKKKKKKK..","...KKKKKK...","..KKKKKKKK..","...KKKKKK...","...KK..KK...","..KK....KK..","..K......K.."];
+const CLIMB2=CLIMB.map((r,i)=>i<2?r.split('').reverse().join(''):i>9?r.split('').reverse().join(''):r);
+const DAZED=NINJA.map(r=>r.replace(/W/g,'X'));
+const GIFT=["...Y....Y...","....Y..Y....",".....YY.....","RRRRRYYRRRRR","rRRRRYYRRRRr","YYYYYYYYYYYY","RRRRRYYRRRRR","RRRRRYYRRRRR","RRRRRYYRRRRR","rRRRRYYRRRRr","rrrrrYYrrrrr"];
+const ICICLE=["IIII",".II.",".II.","..I."];
+const OWL=["W....W","WWWWWW","WgWWgW","WWyyWW",".WWWW.","W.WW.W"];
+function spr(ctx,map,x,y,pal){for(let r=0;r<map.length;r++)for(let c=0;c<map[r].length;c++){const k=map[r][c];if(k!=='.'&&pal[k]){ctx.fillStyle=pal[k];ctx.fillRect(Math.round(x)+c,Math.round(y)+r,1,1)}}}
+const npal=col=>({K:'#23252e',H:col,W:'#ffffff',X:'#f0c040'});
+const gpal={Y:'#ffd76a',R:'#e05a5a',r:'#a83a3a'};
+function spriteURL(col){const c=document.createElement('canvas');c.width=c.height=12;spr(c.getContext('2d'),NINJA,0,0,npal(col));return c.toDataURL()}
+
+/* ---------- frost peak wall ---------- */
+function makeScene(cv){
+  const ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const wx=Math.round(W*.2),ww=W-wx*2;
+  const stars=[...Array(40)].map(()=>[Math.random()*W|0,Math.random()*H*.8|0]);
+  const snow=[...Array(50)].map(()=>({x:Math.random()*W,y:Math.random()*H,v:6+Math.random()*10}));
+  const ledges=[];for(let y=H-34;y>16;y-=34)ledges.push(y);
+  return{ctx,W,H,wx,ww,ledges,draw(dt){
+    const bands=['#0d1628','#101b30','#16243f','#1d304f','#253b5f'];
+    bands.forEach((c,i)=>{ctx.fillStyle=c;ctx.fillRect(0,(H/bands.length)*i|0,W,Math.ceil(H/bands.length))});
+    ctx.fillStyle='#c8d6f0';stars.forEach(([x,y])=>ctx.fillRect(x,y,1,1));
+    // mountains
+    ctx.fillStyle='#2a3e64';for(let x=0;x<W;x++){const h=18+Math.abs(((x*7)%46)-23);ctx.fillRect(x,H-h-8,1,h)}
+    // wall
+    ctx.fillStyle='#5b7ba6';ctx.fillRect(wx,0,ww,H);
+    ctx.fillStyle='#48648a';
+    for(let y=0;y<H;y+=6){ctx.fillRect(wx,y,ww,1);for(let x=wx+((y/6)%2?0:6);x<wx+ww;x+=12)ctx.fillRect(x,y,1,6)}
+    ctx.fillStyle='#6d8fbd';ctx.fillRect(wx,0,2,H);ctx.fillStyle='#3e5578';ctx.fillRect(wx+ww-2,0,2,H);
+    ledges.forEach(y=>{ctx.fillStyle='#e8f2ff';ctx.fillRect(wx-3,y,ww+6,2);ctx.fillStyle='#b8cce0';ctx.fillRect(wx-3,y+2,ww+6,1)});
+    ctx.fillStyle='#e8f2ff';ctx.fillRect(0,H-6,W,6);ctx.fillStyle='#b8cce0';ctx.fillRect(0,H-6,W,1);
+    ctx.fillStyle='#ffffff';snow.forEach(s=>{s.y+=s.v*dt;s.x+=Math.sin(s.y/9)*.15;if(s.y>H){s.y=-2;s.x=Math.random()*W}ctx.fillRect(s.x|0,s.y|0,1,1)});
+  }};
+}
+
+
+/* ===== PASTE YOUR FIREBASE CONFIG HERE (leave null for demo mode) ===== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC4-94UobNgqDcJmbHDFR6YvOxj2wvfNpQ",
+  authDomain: "bene-bunch-santa.firebaseapp.com",
+  projectId: "bene-bunch-santa",
+  storageBucket: "bene-bunch-santa.firebasestorage.app",
+  messagingSenderId: "514955733984",
+  appId: "1:514955733984:web:e5553ff23ab5d002db5985"
+};
+/* ===================================================================== */
+const GAME='main';
+const DEFAULT_NAMES=['Jadon','Xy','Franco','Philippe R','Kezzia','JM','Yssa','Maxie'];
+const COLORS=["#e8b64c","#e05a5a","#5ad0e0","#7de07d","#c98ae8","#f0925a","#7d94f5","#f2d0e0","#a0e8c8","#e8e05a","#e88ab0","#8ae8e0"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+/* ---------- backends ---------- */
+async function firebaseBackend(cfg){
+  const B='https://www.gstatic.com/firebasejs/10.14.1/';
+  const [{initializeApp},A,F]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+  const app=initializeApp(cfg),auth=A.getAuth(app),db=F.getFirestore(app),g=F.doc(db,'games',GAME);
+  let first=true;const ready=new Promise(res=>A.onAuthStateChanged(auth,u=>{if(u){res(u)}else if(first){first=false;A.signInAnonymously(auth).catch(()=>res(null))}}));
+  return{demo:false,ready,
+    user:()=>auth.currentUser,
+    isGoogle:()=>!!auth.currentUser&&!auth.currentUser.isAnonymous,
+    signIn:(e,pw)=>A.signInWithEmailAndPassword(auth,e,pw),
+    signOut:async()=>{await A.signOut(auth);await A.signInAnonymously(auth)},
+    watchGame:(cb,err)=>F.onSnapshot(g,s=>cb(s.exists()?s.data():null),err),
+    watchClaims:(cb,err)=>F.onSnapshot(F.collection(g,'claims'),q=>{const o={};q.forEach(d=>o[d.id]=d.data());cb(o)},err),
+    getGame:async()=>{const s=await F.getDoc(g);return s.exists()?s.data():null},
+    async claim(k){
+      const r=F.doc(g,'claims',k),me=auth.currentUser.uid,s=await F.getDoc(r);
+      if(s.exists())return s.data().uid===me?'mine':'taken';
+      try{await F.setDoc(r,{uid:me,at:Date.now()});return 'ok'}
+      catch(e){const t=await F.getDoc(r);return t.exists()&&t.data().uid===me?'mine':'taken'}
+    },
+    async target(k){const s=await F.getDoc(F.doc(g,'targets',k));return s.exists()?s.data().target:null},
+    async assign(names,when,pairs,prev){
+      const del=F.writeBatch(db);new Set([...prev,...names].map(norm)).forEach(k=>{del.delete(F.doc(g,'claims',k));del.delete(F.doc(g,'targets',k))});await del.commit();
+      const b=F.writeBatch(db);names.forEach((n,i)=>b.set(F.doc(g,'targets',norm(n)),{target:names[pairs[i]]}));b.set(g,{names,when,round:Date.now()});await b.commit();
+    },
+    unlock:k=>F.deleteDoc(F.doc(g,'claims',k)),
+  };
+}
+function demoBackend(){
+  // Same shape as Firebase, kept in this browser. Each tab acts as its own device.
+  const K='ninja-santa-demo';let uid=null;try{uid=sessionStorage.getItem('demo-uid')}catch(e){}
+  if(!uid){uid='u'+Math.random().toString(36).slice(2);try{sessionStorage.setItem('demo-uid',uid)}catch(e){}}
+  const load=()=>{try{return JSON.parse(localStorage.getItem(K))||{game:null,claims:{},targets:{}}}catch(e){return{game:null,claims:{},targets:{}}}};
+  const store=d=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){};subs.forEach(f=>f())};
+  const subs=[];addEventListener('storage',e=>{if(e.key===K)subs.forEach(f=>f())});
+  return{demo:true,ready:Promise.resolve({uid}),user:()=>({uid}),isGoogle:()=>true,signIn:async()=>{},signOut:async()=>{},
+    watchGame:cb=>{const f=()=>cb(load().game);subs.push(f);f()},
+    watchClaims:cb=>{const f=()=>cb(load().claims);subs.push(f);f()},
+    getGame:async()=>load().game,
+    async claim(k){const d=load();if(d.claims[k])return d.claims[k].uid===uid?'mine':'taken';d.claims[k]={uid,at:Date.now()};store(d);return 'ok'},
+    async target(k){const d=load();return d.claims[k]&&d.claims[k].uid===uid?(d.targets[k]||null):null},
+    async assign(names,when,pairs){const d={game:{names,when,round:Date.now()},claims:{},targets:{}};names.forEach((n,i)=>d.targets[norm(n)]=names[pairs[i]]);store(d)},
+    async unlock(k){const d=load();delete d.claims[k];store(d)},
+  };
+}
+
+/* ---------- climb scene ---------- */
+const cs=makeScene($('climb'));
+const HAZ=[{id:'icicle',label:'FALLING ICICLE!'},{id:'owl',label:'SNOW OWL SWOOP!'},{id:'ice',label:'ICE SLIP!'}];
+let M=null,cur=null,parts=[];
+function resetClimb(){M={x:cs.W/2-6,y:cs.H-18,state:'idle',t:0,stun:0,haz:HAZ[Math.random()*3|0],hazY:cs.H*(.4+Math.random()*.2),hz:null,hit:false}}
+function alertMsg(t){const a=$('alert');a.textContent=t;a.classList.remove('on');void a.offsetWidth;a.classList.add('on');setTimeout(()=>a.classList.remove('on'),1100)}
+function burst(x,y){const cols=['#e05a5a','#ffd76a','#ffffff','#7de07d','#5ad0e0'];for(let i=0;i<70;i++)parts.push({x,y,vx:(Math.random()-.5)*90,vy:-Math.random()*70,c:cols[i%5],l:1.4})}
+function stepClimb(dt){
+  const c=cs.ctx;cs.draw(dt);const topY=12,gx=cs.W/2-6;
+  if(M.state!=='got')spr(c,GIFT,gx,1,gpal);
+  M.t+=dt;
+  if(M.state==='climb'){
+    if(M.stun>0)M.stun-=dt;else{M.y-=42*dt;M.x=cs.W/2-6+Math.sin(M.t*3)*6}
+    if(!M.hit&&M.y<M.hazY&&!M.hz){M.hz={x:M.x+4,y:-6,k:M.haz.id,t:0};if(M.haz.id==='ice'){M.hit=true;M.stun=.8;M.y+=10;M.hz=null;alertMsg(M.haz.label)}}
+    if(M.y<=topY){M.y=topY;M.state='got';burst(gx+6,6);setTimeout(reveal,700)}
+  }
+  if(M.hz){const h=M.hz;h.t+=dt;
+    if(h.k==='icicle'){h.y+=90*dt;h.x=M.x+4;spr(c,ICICLE,h.x,h.y,{I:'#cfe8ff'});if(h.y>=M.y-2){M.hit=true;M.stun=.9;M.y+=14;M.hz=null;alertMsg(M.haz.label)}}
+    else{const ox=-10+h.t*80;spr(c,OWL,ox,M.y-2+Math.sin(h.t*12)*2,{W:'#ffffff',g:'#101322',y:'#f0c040'});if(!M.hit&&ox>=M.x-2){M.hit=true;M.stun=.9;M.y+=12;alertMsg(M.haz.label)}if(ox>cs.W+10)M.hz=null}}
+  const frame=M.state==='idle'||M.state==='got'?NINJA:M.stun>0?DAZED:(Math.floor(M.t*6)%2?CLIMB:CLIMB2);
+  spr(c,frame,M.x,M.y,npal(cur?cur.c:'#8a97ab'));
+  if(M.stun>0){c.fillStyle='#f0c040';const a=M.t*8;for(let i=0;i<3;i++)c.fillRect(M.x+6+Math.cos(a+i*2.1)*6|0,M.y-3+Math.sin(a+i*2.1)*1.5|0,1,1)}
+  if(M.state==='got')spr(c,GIFT,M.x,M.y-11,gpal);
+  parts=parts.filter(p=>(p.l-=dt)>0);parts.forEach(p=>{p.vy+=120*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;c.fillStyle=p.c;c.fillRect(p.x|0,p.y|0,2,2)});
+}
+
+/* ---------- hero scene ---------- */
+const hero=makeScene($('hero'));let squadN=[];
+function heroNinjas(names){const n=names.length||1;squadN=names.map((nm,i)=>({col:COLORS[i%COLORS.length],x:hero.wx+4+(i+.5)*((hero.ww-20)/n),y:hero.H-18-Math.random()*80,v:8+Math.random()*10,stun:0}))}
+function stepHero(dt){hero.draw(dt);squadN.forEach((n,i)=>{if(n.stun>0)n.stun-=dt;else n.y-=n.v*dt;if(Math.random()<.0015&&n.stun<=0){n.stun=.8;n.y+=10}if(n.y<-14)n.y=hero.H-18;spr(hero.ctx,n.stun>0?DAZED:(Math.floor(performance.now()/170+i)%2?CLIMB:CLIMB2),n.x,n.y,npal(n.col))})}
+
+const isHost=location.hash==='#host';
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(isHost)stepHero(still?0:dt);else stepClimb(dt);requestAnimationFrame(loop)}
+resetClimb();requestAnimationFrame(loop);
+
+/* ---------- start ---------- */
+let BE;
+(async()=>{
+  try{BE=FIREBASE_CONFIG?await firebaseBackend(FIREBASE_CONFIG):demoBackend()}
+  catch(e){document.querySelector('main').insertAdjacentHTML('beforeend','<p class="err">Could not reach Firebase. Check your connection and reload.</p>');return}
+  if(BE.demo)$('demoBar').classList.remove('hidden');
+  await BE.ready;
+  isHost?startHost():startStudent();
+})();
+
+/* ---------- student ---------- */
+let GAMEDATA=null;
+function startStudent(){
+  $('student').classList.remove('hidden');
+  const saved=ls.get('ninja-santa-me');if(saved)$('gateIn').value=saved;
+  BE.watchGame(g=>{GAMEDATA=g},()=>{});
+}
+function matchName(q,names){
+  q=norm(q);if(!q)return -1;let i=names.findIndex(n=>norm(n)===q);
+  if(i<0){const h=names.map((n,j)=>norm(n).startsWith(q)||norm(n.split(' ')[0])===q?j:-1).filter(j=>j>=0);if(h.length===1)i=h[0]}
+  return i;
+}
+$('gate').addEventListener('submit',async e=>{
+  e.preventDefault();const err=$('gateErr');err.textContent='';
+  const g=GAMEDATA||await BE.getGame().catch(()=>null);
+  if(!g||!g.names){err.textContent="Missions aren't ready yet. Wait for Sir Bene's signal.";return}
+  const i=matchName($('gateIn').value,g.names);
+  if(i<0){err.textContent='Agent not found. Type your name the way Sir Bene has it.';return}
+  const name=g.names[i],k=norm(name);$('gateBtn').disabled=true;
+  try{
+    const r=await BE.claim(k);
+    if(r==='taken'){err.textContent=`${name} was already opened on another device. If that wasn't you, tell Sir Bene.`;return}
+    const t=await BE.target(k);
+    if(!t){err.textContent="Your mission isn't ready. Ask Sir Bene.";return}
+    ls.set('ninja-santa-me',name);
+    cur={g:name,r:t,w:g.when,c:COLORS[i%COLORS.length]};
+    $('agentTitle').textContent=`Agent ${name}`;$('gate').classList.add('hidden');$('hint').classList.add('hidden');
+    resetClimb();if(still){M.state='got';M.y=12;reveal()}else M.state='climb';
+  }catch(x){err.textContent='Connection hiccup. Try again.'}
+  finally{$('gateBtn').disabled=false}
+});
+function reveal(){
+  $('target').textContent=cur.r;$('due').textContent=cur.w?`Deliver on: ${cur.w}`:'';
+  $('dossier').classList.remove('hidden');$('postBtns').classList.remove('hidden');
+  $('dossier').scrollIntoView({behavior:still?'auto':'smooth',block:'center'});$('burnBtn').focus();
+}
+$('burnBtn').addEventListener('click',()=>{
+  $('dossier').classList.add('burn');$('postBtns').classList.add('hidden');
+  setTimeout(()=>{$('dossier').classList.add('hidden');$('dossier').classList.remove('burn');$('target').textContent='';
+    cur=null;resetClimb();$('agentTitle').textContent='Agent ???';$('gate').classList.remove('hidden');$('hint').classList.remove('hidden');
+    $('hint').textContent='Message destroyed. Type your name again if you forget your target.'},still?0:1300);
+});
+
+/* ---------- host ---------- */
+let H={names:[...DEFAULT_NAMES],when:'Dec 11 Christmas party',game:null,claims:{},edited:false};
+const studentURL=()=>location.origin+location.pathname;
+function startHost(){
+  $('host').classList.remove('hidden');heroNinjas(H.names);
+  $('studentLink').textContent=studentURL();
+  refreshAuth();
+}
+function refreshAuth(){
+  const ok=BE.isGoogle();$('signPanel').classList.toggle('hidden',ok);$('hostUI').classList.toggle('hidden',!ok);$('outPanel').classList.toggle('hidden',BE.demo);
+  if(ok&&!H.watching){H.watching=true;
+    BE.watchGame(g=>{H.game=g;if(g&&!H.edited){H.names=[...g.names];H.when=g.when||''}renderHost()},e=>{$('err').textContent='This account is not the host in the Firebase rules. Check the User UID in your rules.'});
+    BE.watchClaims(c=>{H.claims=c;renderBoard()},()=>{});
+  }
+  renderHost();
+}
+$('signForm').addEventListener('submit',async ev=>{ev.preventDefault();$('signErr').textContent='';$('signIn').disabled=true;try{await BE.signIn($('hostEmail').value.trim(),$('hostPw').value);$('hostPw').value='';refreshAuth()}catch(e){$('signErr').textContent='Wrong email or password, or Email/Password sign-in is not turned on in Firebase.'}finally{$('signIn').disabled=false}});
+$('signOut').addEventListener('click',async()=>{await BE.signOut();location.reload()});
+function renderHost(){
+  $('squad').innerHTML=H.names.map((n,i)=>`<div class="agent"><img class="px" alt="" src="${spriteURL(COLORS[i%COLORS.length])}"><span>${esc(n)}</span><button type="button" data-i="${i}" aria-label="Remove ${esc(n)}">X</button></div>`).join('');
+  if(document.activeElement!==$('when'))$('when').value=H.when;
+  const live=!!(H.game&&H.game.names);
+  $('livePanel').classList.toggle('hidden',!live);$('boardPanel').classList.toggle('hidden',!live);
+  if(!armed)$('drawBtn').textContent=live?'Re-assign all':'Assign targets';
+  $('drawNote').textContent=live?'Targets are live. Re-assigning draws new targets for everyone and unlocks every name.':'Assigning draws everyone\'s target in secret. No agent gets themselves, and you won\'t see the pairings.';
+  heroNinjas(H.names);renderBoard();
+}
+function renderBoard(){
+  if(!H.game||!H.game.names)return;const names=H.game.names;
+  const n=names.filter(x=>H.claims[norm(x)]).length;$('boardCount').textContent=`${n} of ${names.length} agents have opened their mission.`;
+  $('board').innerHTML=names.map((x,i)=>{const c=H.claims[norm(x)];return `<div class="mission"><img class="px" alt="" src="${spriteURL(COLORS[i%COLORS.length])}"><b>${esc(x)}</b><span class="${c?'ok-t':'mut'}">${c?'Opened':'Waiting'}</span>${c?`<button type="button" class="dark" data-k="${esc(norm(x))}">Unlock</button>`:''}</div>`}).join('');
+}
+$('board').addEventListener('click',async e=>{const b=e.target.closest('button[data-k]');if(!b)return;b.disabled=true;try{await BE.unlock(b.dataset.k)}catch(x){b.disabled=false}});
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('nameIn').value.trim();$('err').textContent='';if(!v)return;
+  if(H.names.some(n=>norm(n)===norm(v))){$('err').textContent=`${v} is already in the squad.`;return}
+  H.names.push(v);H.edited=true;$('nameIn').value='';renderHost();$('nameIn').focus()});
+$('squad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;H.names.splice(+b.dataset.i,1);H.edited=true;renderHost()});
+$('when').addEventListener('input',e=>{H.when=e.target.value;H.edited=true});
+function derange(n){const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}const p={};a.forEach((v,i)=>p[v]=a[(i+1)%n]);return p}
+let armed=false;
+$('drawBtn').addEventListener('click',async()=>{
+  const b=$('drawBtn');$('err').textContent='';
+  if(H.names.length<3){$('err').textContent='You need at least 3 agents.';return}
+  if(H.game&&!armed){armed=true;b.textContent='Tap again to re-assign';setTimeout(()=>{armed=false;renderHost()},3000);return}
+  armed=false;b.disabled=true;b.textContent='Assigning...';
+  try{await BE.assign([...H.names],H.when,derange(H.names.length),H.game?H.game.names:[]);H.edited=false;$('copyMsg').textContent='Targets assigned. Post the link!'}
+  catch(e){$('err').textContent='Could not save. Make sure you are signed in with the host account.'}
+  finally{b.disabled=false;renderHost()}
+});
+$('copyMsgBtn').addEventListener('click',async e=>{
+  const msg=`🥷 BENE BUNCH SECRET SANTA NINJA OPERATION\nAgents, your missions are ready. Open this on your own device, type your name, and climb to your target. Your name locks to your device, so no peeking! Make your gift by hand${H.when?' and bring it on '+H.when:''}.\n${studentURL()}`;
+  try{await navigator.clipboard.writeText(msg);$('copyMsg').textContent='Copied. Paste it into the group chat.'}catch(x){$('copyMsg').textContent='Copying is blocked. Copy the link above by hand.'}
+});
+
+</script>
+</body>
+</html>
