@@ -293,7 +293,9 @@ const hero=makeScene($('hero'));let squadN=[];
 function heroNinjas(names){const n=names.length||1;squadN=names.map((nm,i)=>({col:COLORS[i%COLORS.length],x:hero.wx+4+(i+.5)*((hero.ww-20)/n),y:hero.H-18-Math.random()*80,v:8+Math.random()*10,stun:0}))}
 function stepHero(dt){hero.draw(dt);squadN.forEach((n,i)=>{if(n.stun>0)n.stun-=dt;else n.y-=n.v*dt;if(Math.random()<.0015&&n.stun<=0){n.stun=.8;n.y+=10}if(n.y<-14)n.y=hero.H-18;spr(hero.ctx,n.stun>0?DAZED:(Math.floor(performance.now()/170+i)%2?CLIMB:CLIMB2),n.x,n.y,npal(n.col))})}
 
-const isHost=location.hash==='#host';
+const isHost=location.hash==='#host'||/(^|[?&])host\b/.test(location.search.slice(1));
+// Switching between #host and the student view reloads, so the right screen always shows
+addEventListener('hashchange',()=>{if((location.hash==='#host')!==isHost&&!location.search.includes('host'))location.reload()});
 let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(isHost)stepHero(still?0:dt);else stepClimb(dt);requestAnimationFrame(loop)}
 resetClimb();requestAnimationFrame(loop);
