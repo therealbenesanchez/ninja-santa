@@ -146,6 +146,9 @@ label{display:grid;gap:4px;color:var(--mut);margin:4px 0 18px}
         <h2>3. Who's opened their mission</h2>
         <p class="mut" id="boardCount"></p>
         <div id="board"></div>
+        <div class="row" style="margin-top:18px"><button type="button" class="dark" id="pairBtn">Show all pairings</button></div>
+        <p class="err" id="pairErr" role="alert"></p>
+        <div id="pairs" class="hidden"></div>
         <p class="mut" style="margin:14px 0 0">Each mission can be opened once. Unlock a name if an agent lost their screenshot or someone else opened it: they get one more look at the same target.</p>
       </div>
 
@@ -242,6 +245,7 @@ async function firebaseBackend(cfg){
       const b=F.writeBatch(db);names.forEach((n,i)=>b.set(F.doc(g,'targets',norm(n)),{target:names[pairs[i]]}));b.set(g,{names,when,round:Date.now()});await b.commit();
     },
     unlock:k=>F.deleteDoc(F.doc(g,'claims',k)),
+    async allTargets(names){return Promise.all(names.map(async n=>{const s=await F.getDoc(F.doc(g,'targets',norm(n)));return s.exists()?s.data().target:null}))},
   };
 }
 function demoBackend(){
@@ -259,6 +263,7 @@ function demoBackend(){
     async target(k){const d=load(),c=d.claims[k];if(!c||c.uid!==uid||Date.now()-c.at>3*60*1000)throw{code:'permission-denied'};return d.targets[k]||null},
     async assign(names,when,pairs){const d={game:{names,when,round:Date.now()},claims:{},targets:{}};names.forEach((n,i)=>d.targets[norm(n)]=names[pairs[i]]);store(d)},
     async unlock(k){const d=load();delete d.claims[k];store(d)},
+    async allTargets(names){const d=load();return names.map(n=>d.targets[norm(n)]||null)},
   };
 }
 
@@ -402,6 +407,19 @@ function renderBoard(){
   const n=names.filter(x=>H.claims[norm(x)]).length;$('boardCount').textContent=`${n} of ${names.length} agents have opened their mission.`;
   $('board').innerHTML=names.map((x,i)=>{const c=H.claims[norm(x)];return `<div class="mission"><img class="px" alt="" src="${spriteURL(COLORS[i%COLORS.length])}"><b>${esc(x)}</b><span class="${c?'ok-t':'mut'}">${c?'Opened':'Waiting'}</span>${c?`<button type="button" class="dark" data-k="${esc(norm(x))}">Unlock</button>`:''}</div>`}).join('');
 }
+let pairArmed=false,pairsShown=false;
+$('pairBtn').addEventListener('click',async()=>{
+  const b=$('pairBtn');$('pairErr').textContent='';
+  if(pairsShown){pairsShown=false;$('pairs').classList.add('hidden');$('pairs').innerHTML='';b.textContent='Show all pairings';return}
+  if(!pairArmed){pairArmed=true;b.textContent='Spoilers! Tap again';setTimeout(()=>{if(pairArmed){pairArmed=false;b.textContent='Show all pairings'}},3000);return}
+  pairArmed=false;b.disabled=true;b.textContent='Loading...';
+  try{
+    const names=H.game.names,t=await withTimeout(BE.allTargets(names));
+    $('pairs').innerHTML=names.map((n,i)=>`<div class="mission"><img class="px" alt="" src="${spriteURL(COLORS[i%COLORS.length])}"><b>${esc(n)}</b><span class="mut">gives to</span><b style="color:var(--gold)">${esc(t[i]||'?')}</b></div>`).join('');
+    $('pairs').classList.remove('hidden');pairsShown=true;b.textContent='Hide pairings';
+  }catch(e){$('pairErr').textContent=e&&e.code==='permission-denied'?'Firebase blocked it. Publish the updated rules first (code: permission-denied)':explain(e);b.textContent='Show all pairings'}
+  finally{b.disabled=false}
+});
 $('board').addEventListener('click',async e=>{const b=e.target.closest('button[data-k]');if(!b)return;b.disabled=true;try{await BE.unlock(b.dataset.k)}catch(x){b.disabled=false}});
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('nameIn').value.trim();$('err').textContent='';if(!v)return;
   if(H.names.some(n=>norm(n)===norm(v))){$('err').textContent=`${v} is already in the squad.`;return}
@@ -415,6 +433,7 @@ $('drawBtn').addEventListener('click',async()=>{
   if(H.names.length<3){$('err').textContent='You need at least 3 agents.';return}
   if(H.game&&!armed){armed=true;b.textContent='Tap again to re-assign';setTimeout(()=>{armed=false;renderHost()},3000);return}
   armed=false;b.disabled=true;b.textContent='Assigning...';
+  pairsShown=false;$('pairs').classList.add('hidden');$('pairs').innerHTML='';$('pairBtn').textContent='Show all pairings';
   try{await withTimeout(BE.assign([...H.names],H.when,derange(H.names.length),H.game?H.game.names:[]),20000);H.edited=false;$('copyMsg').textContent='Targets assigned. Post the link!'}
   catch(e){$('err').textContent=e&&e.code==='permission-denied'?'Could not save: this account is not the host in the Firestore rules (code: permission-denied)':explain(e);console.error(e)}
   finally{b.disabled=false;renderHost()}
